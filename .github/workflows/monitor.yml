@@ -1,0 +1,19 @@
+name: Availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check public demo
+        run: curl -fsSL --retry 2 --max-time 20 https://harshpreeetsingh.github.io/ReplayGate/ | grep -F '<title>ReplayGate</title>'
+      - name: Check model readiness
+        if: vars.INFERENCE_URL != ''
+        env:
+          BASE: ${{ vars.INFERENCE_URL }}
+        run: curl --proto '=https' -fsS --retry 2 --max-time 40 "$BASE/readyz" | grep -F '"ready"'

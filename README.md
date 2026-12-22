@@ -1,5 +1,13 @@
 # ReplayGate
 
+## Hosting and monitoring
+
+Build with `docker build -t demo .`. Set PUBLIC_HOST to the external hostname, terminate HTTPS at the host, and route only the web port (7860 by default). The image bundles Qwen and starts Ollama on loopback. A single worker admits two active requests plus six queued for up to eight seconds. Hosted mode caps admissions at 12 per minute per process. Use an edge rate limit for per-client quotas. Only use synthetic or public demo data.
+
+The hourly Availability workflow probes Pages. Set the repository variable INFERENCE_URL to the HTTPS origin to also check /readyz. Failures appear in Actions. /healthz reports process availability and /readyz checks model presence. The app logs status, operation and latency without request bodies.
+
+Run `python load_test.py PORT` against a local server without PUBLIC_HOST. With two local services sharing Ollama on a Mac, two-ticket comparisons completed 12/12 at concurrency two (p95 1749 ms) and 24/24 at eight (p95 1618 ms). Short warm runs exclude the public quota. Measure again on deployment hardware.
+
 [Launch the browser demo](https://harshpreeetsingh.github.io/ReplayGate/)
 
 Edit precomputed predictions to see how a change affects the release decision. Run the Python app below to compare new prompts with Ollama.

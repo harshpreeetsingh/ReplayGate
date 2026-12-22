@@ -7,27 +7,83 @@ from pydantic import BaseModel, Field
 app = FastAPI()
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from threading import BoundedSemaphore
+import asyncio
 
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost","127.0.0.1","testserver"])
-slots = BoundedSemaphore(2)
+from fastapi.exceptions import RequestValidationError
+from collections import deque
+public = os.getenv("PUBLIC_HOST", "").strip()
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost","127.0.0.1","testserver"] + ([public] if public else []))
+recent = deque()
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return JSONResponse({"detail":"Check the input format and length."},422)
+
+@app.get("/healthz")
+def health():
+    return {"status":"ok"}
+
+@app.get("/readyz")
+async def ready():
+    try:
+        async with httpx.AsyncClient(timeout=4, trust_env=False) as client:
+            r = await client.post("http://127.0.0.1:11434/api/show",
+                                  json={"model":os.getenv("MODEL","qwen2.5:0.5b")})
+            r.raise_for_status()
+    except httpx.HTTPError:
+        raise HTTPException(503,"Model unavailable")
+    return {"status":"ready"}
+
+@app.middleware("http")
+async def observe(request, call_next):
+    start = time.monotonic()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers["Cache-Control"]="no-store"
+        response.headers["X-Content-Type-Options"]="nosniff"
+        response.headers["Referrer-Policy"]="no-referrer"
+        return response
+    finally:
+        print(json.dumps(dict(service="ReplayGate",status=status,
+              operation="inference" if request.url.path=="/run" else "other",
+              latency_ms=round((time.monotonic()-start)*1000))),flush=True)
+slots = asyncio.Semaphore(2)
+pending = 0
 
 @app.middleware("http")
 async def guard(request, call_next):
+    global pending
     if request.method != "POST":
         return await call_next(request)
     origin = request.headers.get("origin")
-    if origin and origin != str(request.base_url).rstrip("/"):
-        return JSONResponse({"detail":"Use the local app."},403)
+    if origin and origin != ("https://"+public if public else str(request.base_url).rstrip("/")):
+        return JSONResponse({"detail":"Use the app directly."},403)
+    if request.headers.get("content-type","").split(";")[0]!="application/json":
+        return JSONResponse({"detail":"JSON required."},415)
     length = request.headers.get("content-length","")
     if not length.isdecimal() or len(length)>7 or int(length)>1500000:
         return JSONResponse({"detail":"Invalid or oversized request."},413)
-    if not slots.acquire(blocking=False):
-        return JSONResponse({"detail":"Busy. Retry shortly."},429)
+    now=time.monotonic()
+    while recent and recent[0] <= now-60:
+        recent.popleft()
+    if (public and len(recent)>=12) or pending>=8:
+        return JSONResponse({"detail":"Busy. Retry in a minute."},429,headers={"Retry-After":"60"})
+    if public:
+        recent.append(now)
+    pending+=1
     try:
-        return await call_next(request)
+        try:
+            await asyncio.wait_for(slots.acquire(),timeout=8)
+        except asyncio.TimeoutError:
+            return JSONResponse({"detail":"Queue full. Retry shortly."},429,headers={"Retry-After":"10"})
+        try:
+            return await call_next(request)
+        finally:
+            slots.release()
     finally:
-        slots.release()
+        pending-=1
 
 @app.get("/")
 def home():
@@ -39,7 +95,10 @@ def ask(prompt, schema):
             json=dict(model=os.getenv("MODEL","qwen2.5:0.5b"), prompt=prompt,
                       format=schema, stream=False, options=dict(temperature=0,num_predict=120)))
         r.raise_for_status()
-        return json.loads(r.json()["response"])
+        result=json.loads(r.json()["response"])
+        if not isinstance(result,dict) or any(result.get(k) not in v["enum"] for k,v in schema["properties"].items()):
+            raise HTTPException(502,"Unexpected model response.")
+        return result
     except (ValueError, KeyError, httpx.HTTPError):
         raise HTTPException(503,"Check Ollama and MODEL, then retry.")
 
@@ -57,6 +116,9 @@ class Trial(BaseModel):
     cases: List[Case] = Field(min_length=2,max_length=40)
 
 def evaluate(t: Trial):
+    if public and len(t.cases)>10:
+        raise HTTPException(422,"Public demo supports ten cases per comparison.")
+    deadline=time.monotonic()+55
     labels = sorted({c.expected for c in t.cases})
     if len(labels)<2:
         raise HTTPException(422,"Include two or more labels.")
@@ -66,6 +128,8 @@ def evaluate(t: Trial):
         pair=[]
         for prompt in [t.baseline,t.candidate][::(-1 if i%2 else 1)]:
             start=time.monotonic()
+            if start>deadline and public:
+                raise HTTPException(504,"Try fewer cases.")
             answer=ask(prompt+"\nLabels "+json.dumps(labels)+"\nTicket "+json.dumps(c.message),schema)
             pair.append((answer["label"],round(1000*(time.monotonic()-start))))
         (a,ta),(b,tb)=pair[::-1] if i%2 else pair

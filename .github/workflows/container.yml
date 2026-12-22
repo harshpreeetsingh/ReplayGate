@@ -1,0 +1,17 @@
+name: Container smoke
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t demo .
+      - run: docker run -d --name service -p 127.0.0.1:7860:7860 -e PUBLIC_HOST=localhost demo
+      - run: curl -fsS --retry 10 --retry-connrefused --retry-delay 3 http://127.0.0.1:7860/readyz
+      - run: |
+          curl -fsS --max-time 120 -H 'Content-Type: application/json' -d '{"baseline":"Classify","candidate":"Label","cases":[{"message":"Double charge","expected":"duplicate"},{"message":"Returned","expected":"reversed"}]}' http://127.0.0.1:7860/run | grep -F '"decision"'
+      - if: failure()
+        run: docker logs service
