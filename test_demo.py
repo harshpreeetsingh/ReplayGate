@@ -11,3 +11,7 @@ for fail in (False,True):
         result=TestClient(app).post("/run",json=trial.model_dump()).json()
         assert result["decision"]==("HOLD" if fail else "PASS")
         assert result["correct"]==[9,8 if fail else 9]
+
+        assert 0<=result['metrics']['candidate']['macro_recall']<=1
+        assert result['metrics']['baseline']['macro_recall']==1
+        assert result['metrics']['candidate']['p95_ms']>=0

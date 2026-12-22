@@ -39,7 +39,7 @@ let table=document.createElement('table')
 out.append(table)
 function row(items,tag='td'){let tr=table.insertRow();for(let v of items){let cell=document.createElement(tag);cell.textContent=v;tr.append(cell)}return tr}
 row(['Ticket','Gold','Old','New','Change','Old ms','New ms'],'th');for(let a of d.rows)row(a).className=a[4]
-let trace=document.createElement('pre');trace.textContent=d.model+' · fixture '+d.fixture;out.append(trace);save.hidden=false
+let trace=document.createElement('pre');trace.textContent=Object.entries(d.metrics).map(([key,m])=>key+' · macro recall '+(100*m.macro_recall).toFixed(1)+'% · p95 '+m.p95_ms+' ms').join('\n')+'\n'+d.model+' · fixture '+d.fixture;out.append(trace);save.hidden=false
 }catch(err){headline.textContent=err.message}finally{go.disabled=false}}
 save.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='ReplayGate.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 </script></html>

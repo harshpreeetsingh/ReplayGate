@@ -137,7 +137,17 @@ def evaluate(t: Trial):
         rows.append([c.message,c.expected,a,b,status,ta,tb])
     hits=[sum(r[j]==r[1] for r in rows) for j in (2,3)]
     passed=not any(r[4]=="regression" for r in rows) and hits[1]>=.9*len(rows)
-    return dict(decision="PASS" if passed else "HOLD",correct=hits,total=len(rows),rows=rows,
+    import math
+    metrics = {}
+    for name,col in [('baseline',2), ('candidate',3)]:
+        times=sorted(row[col+3] for row in rows)
+        recall={}
+        for label in labels:
+            subset=[row for row in rows if row[1]==label]
+            recall[label]=sum(row[col]==label for row in subset)/len(subset)
+        metrics[name]=dict(recall=recall,macro_recall=sum(recall.values())/len(labels),
+                           p95_ms=times[math.ceil(.95*len(times))-1])
+    return dict(metrics=metrics,decision="PASS" if passed else "HOLD",correct=hits,total=len(rows),rows=rows,
                 model=os.getenv("MODEL","qwen2.5:0.5b"),fixture=sha256(t.model_dump_json().encode()).hexdigest())
 
 app.post("/run")(evaluate)
