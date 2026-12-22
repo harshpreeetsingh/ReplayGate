@@ -1,0 +1,13 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node browser.test.cjs
+      - run: python3 -m compileall -q main.py benchmark.py
+      - run: pip install -r requirements.txt
+      - run: python3 test_demo.py

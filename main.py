@@ -5,6 +5,29 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 app = FastAPI()
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from threading import BoundedSemaphore
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost","127.0.0.1","testserver"])
+slots = BoundedSemaphore(2)
+
+@app.middleware("http")
+async def guard(request, call_next):
+    if request.method != "POST":
+        return await call_next(request)
+    origin = request.headers.get("origin")
+    if origin and origin != str(request.base_url).rstrip("/"):
+        return JSONResponse({"detail":"Use the local app."},403)
+    length = request.headers.get("content-length","")
+    if not length.isdecimal() or len(length)>7 or int(length)>1500000:
+        return JSONResponse({"detail":"Invalid or oversized request."},413)
+    if not slots.acquire(blocking=False):
+        return JSONResponse({"detail":"Busy. Retry shortly."},429)
+    try:
+        return await call_next(request)
+    finally:
+        slots.release()
 
 @app.get("/")
 def home():

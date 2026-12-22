@@ -1,5 +1,20 @@
 # ReplayGate
 
+[Launch the browser demo](https://harshpreeetsingh.github.io/ReplayGate/)
+
+Edit precomputed predictions to see how a change affects the release decision. Run the Python app below to compare new prompts with Ollama.
+
+## Public data benchmark
+
+On the first ten BANKING77 test examples each for card arrival, PIN changes and lost cards, Qwen 2.5 0.5B scored 22/30 on each prompt. The release gate held. This small slice does not represent all 77 intents. [PolyAI dataset](https://github.com/PolyAI-LDN/task-specific-datasets/tree/master/banking_data) · [Recorded outputs](docs/results.json).
+
+After setup, reproduce with
+
+```sh
+curl -fL https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/test.csv -o bank.tmp
+python benchmark.py
+```
+
 Would you ship a longer support prompt? Run two prompts against the same labeled tickets and inspect exactly which answers changed.
 
 The included payment cases are synthetic and include Hinglish and an instruction embedded in a ticket. The default Qwen run got 4/9 correct on the baseline and 3/9 on the candidate. Two fixes hid three regressions. Results may vary. HOLD is the expected outcome for that run.
