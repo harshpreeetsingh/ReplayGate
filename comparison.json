@@ -1,0 +1,56 @@
+{
+  "threshold": 0.9,
+  "dataset": "7d8d62b0fc0ff0270bd6d7f9faf2b3f5a1618955ff4c5bd121880b3b11e97f3f",
+  "regressions": 0,
+  "fixes": 7,
+  "metrics": {
+    "baseline": {
+      "recall": {
+        "card_arrival": 0.4,
+        "change_pin": 0.8,
+        "lost_or_stolen_card": 1.0
+      },
+      "macro_recall": 0.7333333333333334,
+      "p95_ms": 90,
+      "accuracy": 0.7333333333333333,
+      "interval95": [
+        0.5555203815871325,
+        0.8581733675241899
+      ],
+      "tokens": {
+        "input": 1937,
+        "output": 296,
+        "estimated_cost": null
+      },
+      "model": "qwen2.5:0.5b"
+    },
+    "candidate": {
+      "recall": {
+        "card_arrival": 0.9,
+        "change_pin": 1.0,
+        "lost_or_stolen_card": 1.0
+      },
+      "macro_recall": 0.9666666666666667,
+      "p95_ms": 574,
+      "accuracy": 0.9666666666666667,
+      "interval95": [
+        0.8332960885388428,
+        0.9940914096838022
+      ],
+      "tokens": {
+        "input": 1937,
+        "output": 275,
+        "estimated_cost": null
+      },
+      "model": "qwen2.5-coder:7b"
+    }
+  },
+  "decision": "PASS",
+  "correct": [
+    22,
+    29
+  ],
+  "total": 30,
+  "model": "qwen2.5:0.5b",
+  "fixture": "3df0dc51199390f041fb8bd5e5f4c9a2f5d89e0df07bb775c855c20e17aba14b"
+}

@@ -14,6 +14,7 @@ refund | return | purchase refund from merchant</textarea></label>
 <label>Expected label | message<textarea name=cases rows=5 required>card | I lost my debit card
 cash | The ATM did not dispense cash
 refund | Where is my purchase refund?</textarea></label>
+<label>Minimum candidate accuracy (%)<input type=number name=threshold min=0 max=100 value=90 required></label>
 <button id=go>Compare with AI →</button></form>
 <section aria-live=polite><small>RELEASE CHECK</small><h2 id=headline>Ready for the sample run</h2><div id=result>Pass requires at least 90% correct and zero regressions.</div><button id=save hidden>Download report ↓</button></section></main>
 <script src="inference.js"></script><script src="demo.js"></script><script>
@@ -31,6 +32,10 @@ if(snapshot!==JSON.stringify(Object.fromEntries(new FormData(form))))return
 
 report=d
 headline.textContent=d.decision+' · '+d.correct.join(' → ')+' correct out of '+d.total
+const percent=x=>x===null?'no cases':(100*x).toFixed(1)+'%'
+const summary=document.createElement('pre')
+summary.textContent='Macro recall · '+d.macro.map(percent).join(' → ')+'\n'+d.byClass.map(c=>c.name+' ('+c.support+')  '+c.recall.map(percent).join(' → ')).join('\n')+'\nReview near ties (cosine gap < 0.05): '+(d.review.map(x=>'#'+x.case).join(', ')||'none')
+out.append(summary)
 let table=document.createElement('table')
 out.append(table)
 function row(items,tag='td'){let tr=table.insertRow();for(let v of items){let cell=document.createElement(tag);cell.textContent=v;tr.append(cell)}return tr}

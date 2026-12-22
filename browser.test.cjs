@@ -15,3 +15,14 @@ const infer=require('vm').runInNewContext(require('fs').readFileSync('docs/infer
   assert.equal(result.decision,'PASS')
   await assert.rejects(infer({labels,cases:'unknown|card'}))
 })()
+
+;(async()=>{
+  const labels='a|cash|cash\nb|card|card'
+  const result=await infer({labels,cases:'a|cash\na|card\nb|card',threshold:60})
+  assert.equal(result.decision,'PASS')
+  assert.equal(result.macro[1],.75)
+  assert.equal(result.byClass[0].support,2)
+  const tied=await infer({labels:'a|cash|cash\nb|cash|cash',cases:'a|cash'})
+  assert.equal(tied.review[0].gap,0)
+  await assert.rejects(infer({labels,cases:'a|cash',threshold:101}))
+})()

@@ -1,0 +1,10 @@
+[
+  {
+    "id": "returns-policy",
+    "relevant": ["returns-v2"],
+    "expected_steps": ["search", "read", "answer"],
+    "answer": "30 days",
+    "baseline": {"retrieved": ["faq", "returns-v2"], "citations": ["returns-v2"], "steps": ["search", "read", "answer"], "answer": "30 days"},
+    "candidate": {"retrieved": ["returns-v2", "faq"], "citations": ["returns-v2"], "steps": ["search", "read", "answer"], "answer": "30 days"}
+  }
+]

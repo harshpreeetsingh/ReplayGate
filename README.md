@@ -1,5 +1,28 @@
 # ReplayGate
 
+[Launch the browser demo](https://harshpreeetsingh.github.io/ReplayGate/)
+
+Compare two label descriptions in the browser. Inspect per-class recall and macro recall over represented classes, flag candidate near ties (cosine margin below 0.05), and adjust the accuracy floor. A lost hit always blocks release. Margins are similarity gaps, not calibrated probabilities.
+
+### Compare two installed models
+
+The local app also reports per-model p95, Wilson 95% accuracy intervals, per-class recall, token counts when available and optional cost estimates at user-entered rates. Set the same prompt on both sides to isolate model changes. Local Ollama calls need no paid API. Use the setup below, download bank.tmp as described in the benchmark section, then run
+
+```sh
+ollama pull qwen2.5-coder:7b
+export CHALLENGER_MODEL=qwen2.5-coder:7b
+python compare.py
+uvicorn main:app --port 8722
+```
+
+In the UI expand Models and enable the second model. Hosted mode disables challengers. The report includes a dataset fingerprint independent of prompts. Keep exported ticket text private.
+
+On the first ten BANKING77 test rows for each of three intents, using the same prompt, Qwen 2.5 0.5B scored 22/30 and Qwen 2.5 Coder 7B scored 29/30. The larger model fixed seven cases and lost none. Local p95 was 90 vs 574 ms. See [aggregate run](comparison.json). These intervals describe each accuracy separately. This small selected sample cannot establish performance on all intents.
+
+### Check retrieval and agent traces
+
+Run `python evidence.py evidence.json` on saved baseline and candidate traces. Exit 1 blocks a change when a metric declines, top-three recall is zero, a citation is missing or outside the relevant retrieved IDs, exact step order changes from the expected sequence, or the normalized answer mismatches. The fixture is synthetic. These checks measure recorded outcomes, not factual entailment. GitHub Actions runs the fixture and tests for invented citations and failed steps.
+
 ## Hosting and monitoring
 
 Build with `docker build -t demo .`. Set PUBLIC_HOST to the external hostname, terminate HTTPS at the host, and route only the web port (7860 by default). The image bundles Qwen and starts Ollama on loopback. A single worker admits two active requests plus six queued for up to eight seconds. Hosted mode caps admissions at 12 per minute per process. Use an edge rate limit for per-client quotas. Only use synthetic or public demo data.
@@ -7,8 +30,6 @@ Build with `docker build -t demo .`. Set PUBLIC_HOST to the external hostname, t
 The hourly Availability workflow probes Pages. Set the repository variable INFERENCE_URL to the HTTPS origin to also check /readyz. Failures appear in Actions. /healthz reports process availability and /readyz checks model presence. The app logs status, operation and latency without request bodies.
 
 Run `python load_test.py PORT` against a local server without PUBLIC_HOST. With two local services sharing Ollama on a Mac, two-ticket comparisons completed 12/12 at concurrency two (p95 1749 ms) and 24/24 at eight (p95 1618 ms). Short warm runs exclude the public quota. Measure again on deployment hardware.
-
-[Launch the browser demo](https://harshpreeetsingh.github.io/ReplayGate/)
 
 MiniLM compares two sets of label descriptions by cosine similarity. Expected labels score predictions only. Use 2–12 labels and up to 40 messages. The Python version compares generative prompts. Both demos run inference in your browser using Transformers.js and Xenova/all-MiniLM-L6-v2. Allow roughly 35 MB for the first download from Hugging Face and jsDelivr. Inputs stay in the browser. The Docker instructions describe an optional self-hosted Qwen backend.
 

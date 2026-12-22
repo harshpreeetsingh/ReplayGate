@@ -89,15 +89,25 @@ async def guard(request, call_next):
 def home():
     return FileResponse("index.html")
 
-def ask(prompt, schema):
+DEFAULT = os.getenv("MODEL","qwen2.5:0.5b")
+# Only the operator can enable additional models. Never accept an arbitrary URL.
+ALTERNATE = "" if public else os.getenv("CHALLENGER_MODEL","")
+
+@app.get("/models")
+def models():
+    return {"baseline":DEFAULT,"alternate":ALTERNATE}
+
+def ask(prompt, schema, model=None):
     try:
         r = httpx.post("http://127.0.0.1:11434/api/generate", trust_env=False, timeout=90,
-            json=dict(model=os.getenv("MODEL","qwen2.5:0.5b"), prompt=prompt,
+            json=dict(model=model or DEFAULT, prompt=prompt,
                       format=schema, stream=False, options=dict(temperature=0,num_predict=120)))
         r.raise_for_status()
-        result=json.loads(r.json()["response"])
+        payload=r.json()
+        result=json.loads(payload["response"])
         if not isinstance(result,dict) or any(result.get(k) not in v["enum"] for k,v in schema["properties"].items()):
             raise HTTPException(502,"Unexpected model response.")
+        result["_tokens"]=[payload.get("prompt_eval_count"),payload.get("eval_count")]
         return result
     except (ValueError, KeyError, httpx.HTTPError):
         raise HTTPException(503,"Check Ollama and MODEL, then retry.")
@@ -111,6 +121,10 @@ class Case(BaseModel):
     expected: str = Field(min_length=1,max_length=50)
 
 class Trial(BaseModel):
+    compare_models: bool = False
+    threshold: float = Field(default=.90, ge=0, le=1)
+    input_rate: float = Field(default=0, ge=0, le=100000)
+    output_rate: float = Field(default=0, ge=0, le=100000)
     baseline: str = Field(min_length=1,max_length=800)
     candidate: str = Field(min_length=1,max_length=800)
     cases: List[Case] = Field(min_length=2,max_length=40)
@@ -118,6 +132,11 @@ class Trial(BaseModel):
 def evaluate(t: Trial):
     if public and len(t.cases)>10:
         raise HTTPException(422,"Public demo supports ten cases per comparison.")
+    if t.compare_models and not ALTERNATE:
+        raise HTTPException(422,"Set CHALLENGER_MODEL locally before comparing models.")
+    if any(not c.message.strip() or not c.expected.strip() for c in t.cases):
+        raise HTTPException(422,"Empty message or label.")
+    tokens=[[],[]]
     deadline=time.monotonic()+55
     labels = sorted({c.expected for c in t.cases})
     if len(labels)<2:
@@ -126,17 +145,20 @@ def evaluate(t: Trial):
     rows=[]
     for i,c in enumerate(t.cases):
         pair=[]
-        for prompt in [t.baseline,t.candidate][::(-1 if i%2 else 1)]:
+        for side in ([1,0] if i%2 else [0,1]):
+            prompt=[t.baseline,t.candidate][side]
             start=time.monotonic()
             if start>deadline and public:
                 raise HTTPException(504,"Try fewer cases.")
-            answer=ask(prompt+"\nLabels "+json.dumps(labels)+"\nTicket "+json.dumps(c.message),schema)
+            args=(prompt+"\nLabels "+json.dumps(labels)+"\nTicket "+json.dumps(c.message),schema)
+            answer=ask(*args,model=ALTERNATE) if side and t.compare_models else ask(*args)
+            tokens[side].append(answer.get("_tokens",[None,None]))
             pair.append((answer["label"],round(1000*(time.monotonic()-start))))
         (a,ta),(b,tb)=pair[::-1] if i%2 else pair
         status=("stable" if b==c.expected else "regression") if a==c.expected else ("fixed" if b==c.expected else "miss")
         rows.append([c.message,c.expected,a,b,status,ta,tb])
     hits=[sum(r[j]==r[1] for r in rows) for j in (2,3)]
-    passed=not any(r[4]=="regression" for r in rows) and hits[1]>=.9*len(rows)
+    passed=not any(r[4]=="regression" for r in rows) and hits[1]>=t.threshold*len(rows)
     import math
     metrics = {}
     for name,col in [('baseline',2), ('candidate',3)]:
@@ -147,7 +169,23 @@ def evaluate(t: Trial):
             recall[label]=sum(row[col]==label for row in subset)/len(subset)
         metrics[name]=dict(recall=recall,macro_recall=sum(recall.values())/len(labels),
                            p95_ms=times[math.ceil(.95*len(times))-1])
-    return dict(metrics=metrics,decision="PASS" if passed else "HOLD",correct=hits,total=len(rows),rows=rows,
+        # Wilson score interval for each marginal accuracy, not a paired significance test.
+        n=len(rows)
+        z=1.959964
+        rate=hits[col-2]/n
+        center=(rate+z*z/(2*n))/(1+z*z/n)
+        radius=z*math.sqrt(rate*(1-rate)/n+z*z/(4*n*n))/(1+z*z/n)
+        samples=tokens[col-2]
+        usage=None
+        if all(isinstance(v,int) for pair in samples for v in pair):
+            reads,writes=map(sum,zip(*samples))
+            usage=dict(input=reads,output=writes,estimated_cost=(reads*t.input_rate+writes*t.output_rate)/1e6
+                       if t.input_rate or t.output_rate else None)
+        metrics[name].update(accuracy=rate,interval95=[max(0,center-radius),min(1,center+radius)],
+                             tokens=usage,model=ALTERNATE if col==3 and t.compare_models else DEFAULT)
+    return dict(threshold=t.threshold,dataset=sha256(json.dumps([c.model_dump() for c in t.cases],sort_keys=True).encode()).hexdigest(),
+                regressions=sum(r[4]=="regression" for r in rows),fixes=sum(r[4]=="fixed" for r in rows),
+                metrics=metrics,decision="PASS" if passed else "HOLD",correct=hits,total=len(rows),rows=rows,
                 model=os.getenv("MODEL","qwen2.5:0.5b"),fixture=sha256(t.model_dump_json().encode()).hexdigest())
 
 app.post("/run")(evaluate)
