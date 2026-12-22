@@ -50,13 +50,13 @@ The included payment cases are synthetic and include Hinglish and an instruction
 
 ## How to reproduce
 
-Each request supplies a labeled dataset. The local model sees the label vocabulary and ticket, never the expected answer as a separate field. Execution order alternates to spread first-call overhead. Exact matches determine fixed, stable, missed and regressed cases. Passing requires at least 90% accuracy and no new regressions. The fingerprint covers inputs, not model weights.
+Each request supplies a labeled dataset. The local model sees the label vocabulary and ticket, never the expected answer as a separate field. Execution order alternates to spread first-call overhead. Exact matches determine fixed, stable, missed and regressed cases. Passing requires no regressions and at least the configured accuracy (90% by default). The fingerprint covers inputs, not model weights.
 
 Use `python main.py demo.json` in CI with a running Ollama server. It prints JSON and exits 1 on HOLD. Treat execution errors as failures too. The HTTP tests mock the model to exercise both release outcomes.
 
 ## Interview exercise
 
-Create a new fixture from anonymized support examples with consent. Keep a held-out split. Compare per-class recall and repeated-run variance. Explain why nine samples cannot establish release safety. This tool tests classification prompts only. It has no live payment access.
+Create a new fixture from anonymized support examples with consent. Keep a held-out split. Compare per-class recall and repeated-run variance. Explain why nine samples cannot establish release safety. The interactive runner tests classification. The separate evidence CLI evaluates saved retrieval and tool traces. It has no live payment access.
 
 ## Run locally
 

@@ -1,5 +1,10 @@
 name: Container smoke
-on: [push, workflow_dispatch]
+on:
+  push:
+    paths-ignore:
+      - '**/*.md'
+      - '.github/workflows/container.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
