@@ -60,7 +60,7 @@ Create a new fixture from anonymized support examples with consent. Keep a held-
 
 ## Run locally
 
-Use Python 3.9+ and start Ollama. From this directory run
+Use Python 3.12 and start Ollama. From this directory run
 
 ```sh
 python3 -m venv .venv
