@@ -10,7 +10,7 @@ Run `python load_test.py PORT` against a local server without PUBLIC_HOST. With 
 
 [Launch the browser demo](https://harshpreeetsingh.github.io/ReplayGate/)
 
-Edit precomputed predictions to see how a change affects the release decision. Run the Python app below to compare new prompts with Ollama.
+MiniLM compares two sets of label descriptions by cosine similarity. Expected labels score predictions only. Use 2–12 labels and up to 40 messages. The Python version compares generative prompts. Both demos run inference in your browser using Transformers.js and Xenova/all-MiniLM-L6-v2. Allow roughly 35 MB for the first download from Hugging Face and jsDelivr. Inputs stay in the browser. The Docker instructions describe an optional self-hosted Qwen backend.
 
 ## Public data benchmark
 
