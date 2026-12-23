@@ -85,6 +85,15 @@ async def guard(request, call_next):
     finally:
         pending-=1
 
+@app.middleware("http")
+async def response_policy(request, call_next):
+    response=await call_next(request)
+    response.headers["X-Content-Type-Options"]="nosniff"
+    response.headers["Referrer-Policy"]="no-referrer"
+    if request.method=="POST":
+        response.headers["Cache-Control"]="no-store"
+    return response
+
 @app.get("/")
 def home():
     return FileResponse("index.html")
@@ -109,18 +118,18 @@ def ask(prompt, schema, model=None):
             raise HTTPException(502,"Unexpected model response.")
         result["_tokens"]=[payload.get("prompt_eval_count"),payload.get("eval_count")]
         return result
-    except (ValueError, KeyError, httpx.HTTPError):
+    except (ValueError, TypeError, KeyError, httpx.HTTPError):
         raise HTTPException(503,"Check Ollama and MODEL, then retry.")
 
 
 from typing import List
 from hashlib import sha256
 
-class Case(BaseModel):
+class Case(BaseModel, extra="forbid"):
     message: str = Field(min_length=1,max_length=500)
     expected: str = Field(min_length=1,max_length=50)
 
-class Trial(BaseModel):
+class Trial(BaseModel, extra="forbid"):
     compare_models: bool = False
     threshold: float = Field(default=.90, ge=0, le=1)
     input_rate: float = Field(default=0, ge=0, le=100000)

@@ -39,3 +39,8 @@ assert compare(sample)['decision']=='PASS'
 for field,bad in [('citations',['invented']),('retrieved',[]),('steps',['answer']),('answer','90 days')]:
     attempt={**sample[0],'candidate':{**sample[0]['candidate'],field:bad}}
     assert compare([attempt])['decision']=='HOLD'
+
+unexpected=client.post('/run',json={**body,'unexpected':True})
+assert unexpected.status_code==422
+assert unexpected.headers['cache-control']=='no-store'
+assert client.get('/').headers['x-content-type-options']=='nosniff'
