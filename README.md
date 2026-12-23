@@ -6,6 +6,26 @@ The live demo sends inputs to Cloudflare Workers AI for BGE Small inference. Use
 
 Compare two sets of label descriptions. Inspect per-class recall and macro recall over represented classes, flag candidate near ties (cosine margin below 0.05), and adjust the accuracy floor. A lost hit always blocks release. Margins are similarity gaps, not calibrated probabilities.
 
+![Example showing how to swap two label descriptions](.github/demo.svg)
+
+In the live demo, replace the labels with these rows. The columns are label, baseline description and candidate description.
+
+~~~text
+card | lost card | reset password
+login | reset password | lost card
+~~~
+
+Replace the test cases with these expected labels and messages.
+
+~~~text
+card | lost card
+login | reset password
+~~~
+
+Run the comparison. The baseline gets both right. The candidate swaps the predictions, so the decision is **HOLD** even if you lower the accuracy threshold.
+
+[Project banner](.github/banner.png) · [Portfolio](https://harshpreeetsingh.github.io/Fieldwork/portfolio.html)
+
 ### Compare two installed models
 
 The local app also reports per-model p95, Wilson 95% accuracy intervals, per-class recall, token counts when available and optional cost estimates at user-entered rates. Set the same prompt on both sides to isolate model changes. Local Ollama calls need no paid API. Use the setup below, download bank.tmp as described in the benchmark section, then run
