@@ -1,8 +1,10 @@
 # ReplayGate
 
-[Launch the browser demo](https://harshpreeetsingh.github.io/ReplayGate/)
+[Live AI demo](https://replaygate-ai.kindly-snowboard.workers.dev/) · [Run in your browser](https://harshpreeetsingh.github.io/ReplayGate/)
 
-Compare two label descriptions in the browser. Inspect per-class recall and macro recall over represented classes, flag candidate near ties (cosine margin below 0.05), and adjust the accuracy floor. A lost hit always blocks release. Margins are similarity gaps, not calibrated probabilities.
+The live demo sends inputs to Cloudflare Workers AI for BGE Small inference. Use public samples only. The browser version runs MiniLM on your device.
+
+Compare two sets of label descriptions. Inspect per-class recall and macro recall over represented classes, flag candidate near ties (cosine margin below 0.05), and adjust the accuracy floor. A lost hit always blocks release. Margins are similarity gaps, not calibrated probabilities.
 
 ### Compare two installed models
 
