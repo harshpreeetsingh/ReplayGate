@@ -72,3 +72,7 @@ uvicorn main:app --port 8722
 ```
 
 Open http://127.0.0.1:8722 and see /docs for the API. Single-user local demo. Keep it on loopback. Reports contain results and ticket text. Use sample data when sharing.
+
+## Server inference on Cloudflare
+
+Run `npx wrangler deploy -c edge/wrangler.jsonc` from the repository root on a Workers AI account. The Worker serves a separate server-backed demo at its root. POST JSON to /run. Use public samples only, since this sends inputs to the Worker and text to Cloudflare's BGE Small embedding model. The sample is capped at 64 KB. A per-instance request limit is best effort. The free AI quota is shared across the account. Keep the GitHub Pages version for local browser inference and use Python for Ollama.
