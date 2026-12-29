@@ -98,3 +98,7 @@ Open http://127.0.0.1:8722 and see /docs for the API. Single-user local demo. Ke
 ## Server inference on Cloudflare
 
 Run `npx wrangler deploy -c edge/wrangler.jsonc` from the repository root on a Workers AI account. The Worker serves a separate server-backed demo at its root. POST JSON to /run. Use public samples only, since this sends inputs to the Worker and text to Cloudflare's BGE Small embedding model. The sample is capped at 64 KB. A per-instance request limit is best effort. The free AI quota is shared across the account. Keep the GitHub Pages version for local browser inference and use Python for Ollama.
+
+## Community
+
+[Join the Discord](https://discord.gg/yzRuSd8bgT) for setup help, troubleshooting and ideas. Mention **ReplayGate** in **#app-support**. Use GitHub Issues for reproducible bugs and report security concerns privately.
