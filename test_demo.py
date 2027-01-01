@@ -1,6 +1,9 @@
 from main import *
 from fastapi.testclient import TestClient
 from unittest.mock import patch
+import json
+from pathlib import Path
+
 trial=Trial.model_validate_json(open("demo.json").read())
 gold=[c.expected for c in trial.cases]
 for fail in (False,True):
@@ -15,6 +18,7 @@ for fail in (False,True):
         assert 0<=result['metrics']['candidate']['macro_recall']<=1
         assert result['metrics']['baseline']['macro_recall']==1
         assert result['metrics']['candidate']['p95_ms']>=0
+        assert result["ship"]["recommendation"]==("baseline" if fail else "candidate")
 
 import main
 client=TestClient(app)
@@ -44,3 +48,58 @@ unexpected=client.post('/run',json={**body,'unexpected':True})
 assert unexpected.status_code==422
 assert unexpected.headers['cache-control']=='no-store'
 assert client.get('/').headers['x-content-type-options']=='nosniff'
+
+from banking import dataset_fingerprint, EXPECTED_FINGERPRINT
+from ship import ship_report
+
+cases=json.loads(Path("fixtures/banking30.json").read_text())
+recorded=json.loads(Path("comparison.json").read_text())
+assert dataset_fingerprint(cases)==recorded["dataset"]==EXPECTED_FINGERPRINT
+assert recorded["correct"]==[22,29]
+assert recorded["metrics"]["baseline"]["p95_ms"]==90
+assert recorded["metrics"]["candidate"]["p95_ms"]==574
+
+ship=ship_report(recorded)
+assert ship["recommendation"]=="candidate"
+assert ship["configs"][0]["blocked_by"]==["accuracy"]
+budgeted=ship_report(recorded,200)
+assert budgeted["recommendation"] is None
+assert "latency" in budgeted["configs"][1]["blocked_by"]
+
+with open("tools.json") as f:
+    tools=json.load(f)
+assert compare(tools)["decision"]=="PASS"
+broken={**tools[0],"candidate":{**tools[0]["candidate"],"steps":[
+    {"tool":"search","args":{}},
+    {"tool":"read","args":{"id":"returns-v2"}},
+    {"tool":"answer","args":{}},
+]}}
+assert compare([broken])["decision"]=="HOLD"
+ungrounded={**tools[0],"candidate":{**tools[0]["candidate"],"steps":[
+    {"tool":"search","args":{"query":"refund window"}},
+    {"tool":"read","args":{"id":"faq"}},
+    {"tool":"answer","args":{}},
+]}}
+assert compare([ungrounded])["decision"]=="HOLD"
+
+try:
+    compare([{"id":"missing"}])
+    raise AssertionError("malformed evidence should fail")
+except ValueError:
+    pass
+
+assert client.post("/run",json={**body,"baseline":"   "}).status_code==422
+assert client.post("/run",json={**body,"latency_budget_ms":0}).status_code==422
+
+gold_outputs=[{"label":v} for v in gold for _ in range(2)]
+with patch("main.ask",side_effect=gold_outputs):
+    slow=client.post("/run",json={**body,"latency_budget_ms":1}).json()
+    assert slow["decision"]=="PASS"
+    assert slow["ship"]["latency_budget_ms"]==1
+    if slow["metrics"]["candidate"]["p95_ms"]>1:
+        assert slow["ship"]["recommendation"]!="candidate"
+
+predictions=json.loads(Path("results.json").read_text())["predictions"]
+assert sum(row[0]==row[1] for row in predictions)==22
+assert sum(row[0]==row[2] for row in predictions)==22
+assert sum(row[3]=="regression" for row in predictions)==2

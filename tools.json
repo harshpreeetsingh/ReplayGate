@@ -1,0 +1,36 @@
+[
+  {
+    "id": "refund-window",
+    "relevant": ["returns-v2"],
+    "expected_steps": [
+      {"tool": "search", "args": {"query": "return policy"}},
+      {"tool": "read", "args": {"id": "returns-v2"}},
+      {"tool": "answer", "args": {}}
+    ],
+    "required_args": {
+      "search": ["query"],
+      "read": ["id"]
+    },
+    "answer": "30 days",
+    "baseline": {
+      "retrieved": ["faq", "returns-v2"],
+      "citations": ["returns-v2"],
+      "steps": [
+        {"tool": "search", "args": {"query": "return policy"}},
+        {"tool": "read", "args": {"id": "returns-v2"}},
+        {"tool": "answer", "args": {}}
+      ],
+      "answer": "30 days"
+    },
+    "candidate": {
+      "retrieved": ["returns-v2", "faq"],
+      "citations": ["returns-v2"],
+      "steps": [
+        {"tool": "search", "args": {"query": "refund window"}},
+        {"tool": "read", "args": {"id": "returns-v2"}},
+        {"tool": "answer", "args": {}}
+      ],
+      "answer": "30 days"
+    }
+  }
+]

@@ -1,0 +1,122 @@
+[
+  {
+    "message": "How do I locate my card?",
+    "expected": "card_arrival"
+  },
+  {
+    "message": "I still have not received my new card, I ordered over a week ago.",
+    "expected": "card_arrival"
+  },
+  {
+    "message": "I ordered a card but it has not arrived. Help please!",
+    "expected": "card_arrival"
+  },
+  {
+    "message": "Is there a way to know when my card will arrive?",
+    "expected": "card_arrival"
+  },
+  {
+    "message": "My card has not arrived yet.",
+    "expected": "card_arrival"
+  },
+  {
+    "message": "When will I get my card?",
+    "expected": "card_arrival"
+  },
+  {
+    "message": "Do you know if there is a tracking number for the new card you sent me?",
+    "expected": "card_arrival"
+  },
+  {
+    "message": "i have not received my card",
+    "expected": "card_arrival"
+  },
+  {
+    "message": "still waiting on that card",
+    "expected": "card_arrival"
+  },
+  {
+    "message": "Is it normal to have to wait over a week for my new card?",
+    "expected": "card_arrival"
+  },
+  {
+    "message": "What kind of cash machines would allow me to change my PIN?",
+    "expected": "change_pin"
+  },
+  {
+    "message": "Where do I change my PIN?",
+    "expected": "change_pin"
+  },
+  {
+    "message": "Is the bank the only place I can change my PIN>",
+    "expected": "change_pin"
+  },
+  {
+    "message": "If I am overseas, how do I change my pin?",
+    "expected": "change_pin"
+  },
+  {
+    "message": "Can i change my PIN at the ATM?",
+    "expected": "change_pin"
+  },
+  {
+    "message": "How might  I change my PIN?",
+    "expected": "change_pin"
+  },
+  {
+    "message": "I would like to change my PIN but I am not currently in the country.",
+    "expected": "change_pin"
+  },
+  {
+    "message": "I would like to change my card PIN.",
+    "expected": "change_pin"
+  },
+  {
+    "message": "I want to set a new PIN",
+    "expected": "change_pin"
+  },
+  {
+    "message": "I desperately need to change my PIN, but I'm overseas on vacation right now. How can I do this?",
+    "expected": "change_pin"
+  },
+  {
+    "message": "My entire gym bag, including my wallet, was stolen out of my locker today. Everything in my wallet is gone - how do I block the card to make it can't be used?",
+    "expected": "lost_or_stolen_card"
+  },
+  {
+    "message": "I can't find my card and think it may have been stolen.",
+    "expected": "lost_or_stolen_card"
+  },
+  {
+    "message": "Someone stole my card. I need to report it stolen. I made a police report already, but how do I report it with you?",
+    "expected": "lost_or_stolen_card"
+  },
+  {
+    "message": "I cant find my card, it's gone.",
+    "expected": "lost_or_stolen_card"
+  },
+  {
+    "message": "My card is lost! What can I do?",
+    "expected": "lost_or_stolen_card"
+  },
+  {
+    "message": "I lost my card",
+    "expected": "lost_or_stolen_card"
+  },
+  {
+    "message": "Oh no!  I lost my card!  Help!",
+    "expected": "lost_or_stolen_card"
+  },
+  {
+    "message": "I believe my card has been stolen, what can I do about this situation? It's urgent.",
+    "expected": "lost_or_stolen_card"
+  },
+  {
+    "message": "Help! Someone stole my card!",
+    "expected": "lost_or_stolen_card"
+  },
+  {
+    "message": "Help.  I have a stolen card!",
+    "expected": "lost_or_stolen_card"
+  }
+]

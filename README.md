@@ -1,88 +1,32 @@
 # ReplayGate
 
-[Live AI demo](https://replaygate-ai.kindly-snowboard.workers.dev/) · [Run in your browser](https://harshpreeetsingh.github.io/ReplayGate/)
+ReplayGate compares two prompt or model configurations on the same labeled tickets and blocks a release when the candidate loses a previously correct answer or misses an accuracy floor.
 
-The live demo sends inputs to Cloudflare Workers AI for BGE Small inference. Use public samples only. The browser version runs MiniLM on your device.
+[Live Workers demo](https://replaygate-ai.kindly-snowboard.workers.dev/) · [Browser MiniLM demo](https://harshpreeetsingh.github.io/ReplayGate/) · [Portfolio](https://harshpreeetsingh.github.io/Fieldwork/portfolio.html)
 
-Compare two sets of label descriptions. Inspect per-class recall and macro recall over represented classes, flag candidate near ties (cosine margin below 0.05), and adjust the accuracy floor. A lost hit always blocks release. Margins are similarity gaps, not calibrated probabilities.
+The Workers demo embeds public samples with Cloudflare BGE Small. The GitHub Pages demo runs MiniLM in the browser. The Python app sends tickets to a local Ollama model and never includes the gold label as a separate field.
 
-![Example showing how to swap two label descriptions](.github/demo.svg)
+![Swap two label descriptions and the candidate loses both hits](.github/demo.svg)
 
-In the live demo, replace the labels with these rows. The columns are label, baseline description and candidate description.
+## What it checks
 
-~~~text
-card | lost card | reset password
-login | reset password | lost card
-~~~
+A case is `stable`, `fixed`, `miss`, or `regression`. A regression is a ticket the baseline got right and the candidate got wrong. **PASS** requires zero regressions and candidate accuracy at least the threshold (90% by default). Lowering the threshold cannot override a lost hit.
 
-Replace the test cases with these expected labels and messages.
+The Python report also includes:
 
-~~~text
-card | lost card
-login | reset password
-~~~
+- exact-match accuracy and a Wilson 95% interval for each side
+- per-class recall and macro recall over labels that appear in the fixture
+- nearest-rank p95 latency: the sample at index `ceil(0.95 n) - 1` after sorting
+- token counts when Ollama returns them, plus an optional cost estimate from user-entered rates
+- a ship report: which config meets the accuracy floor, optional p95 budget, and the no-regression rule
 
-Run the comparison. The baseline gets both right. The candidate swaps the predictions, so the decision is **HOLD** even if you lower the accuracy threshold.
+Wilson intervals describe each accuracy separately. They are not a paired significance test. Execution order alternates by case so first-call overhead is not always charged to the same side.
 
-[Project banner](.github/banner.png) · [Portfolio](https://harshpreeetsingh.github.io/Fieldwork/portfolio.html)
+`python evidence.py evidence.json` scores saved retrieval traces: recall@3, reciprocal rank, citations that must be relevant and retrieved, exact step order, and a case-insensitive answer match. `python evidence.py tools.json` does the same for multi-step tool calls and also checks required arguments and that every `read` id was retrieved. These checks score recorded outcomes. They do not test factual entailment.
 
-### Compare two installed models
+## Quickstart
 
-The local app also reports per-model p95, Wilson 95% accuracy intervals, per-class recall, token counts when available and optional cost estimates at user-entered rates. Set the same prompt on both sides to isolate model changes. Local Ollama calls need no paid API. Use the setup below, download bank.tmp as described in the benchmark section, then run
-
-```sh
-ollama pull qwen2.5-coder:7b
-export CHALLENGER_MODEL=qwen2.5-coder:7b
-python compare.py
-uvicorn main:app --port 8722
-```
-
-In the UI expand Models and enable the second model. Hosted mode disables challengers. The report includes a dataset fingerprint independent of prompts. Keep exported ticket text private.
-
-On the first ten BANKING77 test rows for each of three intents, using the same prompt, Qwen 2.5 0.5B scored 22/30 and Qwen 2.5 Coder 7B scored 29/30. The larger model fixed seven cases and lost none. Local p95 was 90 vs 574 ms. See [aggregate run](comparison.json). These intervals describe each accuracy separately. This small selected sample cannot establish performance on all intents.
-
-### Check retrieval and agent traces
-
-Run `python evidence.py evidence.json` on saved baseline and candidate traces. Exit 1 blocks a change when a metric declines, top-three recall is zero, a citation is missing or outside the relevant retrieved IDs, exact step order changes from the expected sequence, or the normalized answer mismatches. The fixture is synthetic. These checks measure recorded outcomes, not factual entailment. GitHub Actions runs the fixture and tests for invented citations and failed steps.
-
-## Hosting and monitoring
-
-Build with `docker build -t demo .`. Set PUBLIC_HOST to the external hostname, terminate HTTPS at the host, and route only the web port (7860 by default). The image bundles Qwen and starts Ollama on loopback. A single worker admits two active requests plus six queued for up to eight seconds. Hosted mode caps admissions at 12 per minute per process. Use an edge rate limit for per-client quotas. Only use synthetic or public demo data.
-
-The hourly Availability workflow probes Pages. Set the repository variable INFERENCE_URL to the HTTPS origin to also check /readyz. Failures appear in Actions. /healthz reports process availability and /readyz checks model presence. The app logs status, operation and latency without request bodies.
-
-Run `python load_test.py PORT` against a local server without PUBLIC_HOST. With two local services sharing Ollama on a Mac, two-ticket comparisons completed 12/12 at concurrency two (p95 1749 ms) and 24/24 at eight (p95 1618 ms). Short warm runs exclude the public quota. Measure again on deployment hardware.
-
-MiniLM compares two sets of label descriptions by cosine similarity. Expected labels score predictions only. Use 2–12 labels and up to 40 messages. The Python version compares generative prompts. Both demos run inference in your browser using Transformers.js and Xenova/all-MiniLM-L6-v2. Allow roughly 35 MB for the first download from Hugging Face and jsDelivr. Inputs stay in the browser. The Docker instructions describe an optional self-hosted Qwen backend.
-
-## Public data benchmark
-
-On the first ten BANKING77 test examples each for card arrival, PIN changes and lost cards, Qwen 2.5 0.5B scored 22/30 on each prompt. The release gate held. This small slice does not represent all 77 intents. [PolyAI dataset](https://github.com/PolyAI-LDN/task-specific-datasets/tree/master/banking_data) · [Recorded outputs](docs/results.json).
-
-After setup, reproduce with
-
-```sh
-curl -fL https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/test.csv -o bank.tmp
-python benchmark.py
-```
-
-Would you ship a longer support prompt? Run two prompts against the same labeled tickets and inspect exactly which answers changed.
-
-The included payment cases are synthetic and include Hinglish and an instruction embedded in a ticket. The default Qwen run got 4/9 correct on the baseline and 3/9 on the candidate. Two fixes hid three regressions. Results may vary. HOLD is the expected outcome for that run.
-
-## How to reproduce
-
-Each request supplies a labeled dataset. The local model sees the label vocabulary and ticket, never the expected answer as a separate field. Execution order alternates to spread first-call overhead. Exact matches determine fixed, stable, missed and regressed cases. Passing requires no regressions and at least the configured accuracy (90% by default). The fingerprint covers inputs, not model weights.
-
-Use `python main.py demo.json` in CI with a running Ollama server. It prints JSON and exits 1 on HOLD. Treat execution errors as failures too. The HTTP tests mock the model to exercise both release outcomes.
-
-## Interview exercise
-
-Create a new fixture from anonymized support examples with consent. Keep a held-out split. Compare per-class recall and repeated-run variance. Explain why nine samples cannot establish release safety. The interactive runner tests classification. The separate evidence CLI evaluates saved retrieval and tool traces. It has no live payment access.
-
-## Run locally
-
-Use Python 3.12 and start Ollama. From this directory run
+Python 3.12 and a local Ollama server:
 
 ```sh
 python3 -m venv .venv
@@ -93,12 +37,109 @@ python test_demo.py
 uvicorn main:app --port 8722
 ```
 
-Open http://127.0.0.1:8722 and see /docs for the API. Single-user local demo. Keep it on loopback. Reports contain results and ticket text. Use sample data when sharing.
+Open http://127.0.0.1:8722. Keep the app on loopback. `POST /run` expects JSON. `python main.py demo.json` prints the same report and exits 1 on HOLD.
 
-## Server inference on Cloudflare
+Hosted label-swap check, using the Workers or Pages form:
 
-Run `npx wrangler deploy -c edge/wrangler.jsonc` from the repository root on a Workers AI account. The Worker serves a separate server-backed demo at its root. POST JSON to /run. Use public samples only, since this sends inputs to the Worker and text to Cloudflare's BGE Small embedding model. The sample is capped at 64 KB. A per-instance request limit is best effort. The free AI quota is shared across the account. Keep the GitHub Pages version for local browser inference and use Python for Ollama.
+```text
+card | lost card | reset password
+login | reset password | lost card
+```
+
+```text
+card | lost card
+login | reset password
+```
+
+On the live Workers demo that input scored 2/2 then 0/2 and returned HOLD.
+
+## BANKING77 comparisons
+
+Both banking scripts download the pinned PolyAI `test.csv`, keep the first ten test rows for `card_arrival`, `change_pin`, and `lost_or_stolen_card`, and refuse to run if the file hash or slice fingerprint does not match the recorded fixture. [PolyAI dataset](https://github.com/PolyAI-LDN/task-specific-datasets/tree/master/banking_data).
+
+Prompt comparison, same 0.5B model, two prompts:
+
+```sh
+ollama pull qwen2.5:0.5b
+python benchmark.py
+```
+
+The committed [results.json](results.json) records 22/30 on both prompts, with two fixes and two regressions, so the gate is HOLD.
+
+Model comparison, same prompt `Label the ticket.`, two installed models:
+
+```sh
+ollama pull qwen2.5:0.5b
+ollama pull qwen2.5-coder:7b
+python compare.py
+```
+
+`compare.py` defaults to those two models, writes `comparison.json`, and prints the aggregate plus changed cases. To rescore the committed aggregate without calling a model:
+
+```sh
+python compare.py --recorded
+python ship.py comparison.json
+python ship.py comparison.json --budget-ms 200
+```
+
+Recorded aggregate in [comparison.json](comparison.json): Qwen 2.5 0.5B 22/30, p95 90 ms; Qwen 2.5 Coder 7B 29/30, p95 574 ms; seven fixes, zero regressions, decision PASS. Those latency numbers are from the original local run, not a new measurement in this revision. Accuracy can move with model build and hardware; p95 will move with the machine.
+
+## Architecture
+
+| Surface | Model | Role |
+| --- | --- | --- |
+| `main.py` + `index.html` | Ollama Qwen, loopback only | Prompt or model comparison, CI CLI, Docker image |
+| `docs/` on GitHub Pages | MiniLM in the browser | Label-description comparison, no server inference |
+| `edge/worker.js` | Workers AI BGE Small | Same form as Pages, inputs leave the browser |
+| `evidence.py` | none | Offline retrieval and tool-trace checks |
+| `compare.py` / `benchmark.py` | Ollama | Reproducible BANKING77 slice |
+
+Design choices:
+
+- Gold labels stay out of the model prompt. The schema enum is the label vocabulary only.
+- Challenger model names come from `CHALLENGER_MODEL`, not from the request body.
+- A lost hit always holds the release, even if net accuracy rises.
+- Public mode caps cases, rate, queue depth, and wall clock. `/healthz` is process liveness; `/readyz` checks that the configured Ollama model is present.
+- Browser and Worker demos use cosine nearest description, not a generative classifier. Margins below 0.05 are flagged for review. They are similarity gaps, not calibrated probabilities.
+
+The Docker image bundles `qwen2.5:0.5b`, listens on 7860, and expects `PUBLIC_HOST` plus HTTPS termination at the host. One worker admits two active requests and six queued. Hosted mode admits 12 POSTs per minute per process. Use an edge limit for per-client quotas.
+
+## Limitations
+
+The 30-query slice is three intents, ten test rows each, taken in file order. It can show a regression or a latency gap on that slice. It cannot estimate BANKING77 accuracy over 77 intents, production traffic, or another prompt. The Wilson intervals are wide: the recorded 22/30 interval is about 56–86%.
+
+Other limits:
+
+- Exact string match, not graded or rubric scoring
+- Nearest-rank p95 on 30 samples is the 29th ordered latency, close to the maximum
+- Alternating order reduces but does not remove warm-up bias
+- Evidence fixtures are synthetic
+- The public demos are for sample text only
+- `demo.json` is nine synthetic payment tickets, including Hinglish and an instruction embedded in a ticket. A previously recorded Qwen 0.5B run scored 4/9 then 3/9 with HOLD. Treat that as a fixture illustration; rerun locally for a current score
+
+A previously recorded local load smoke, two services sharing Ollama on a Mac, completed 12/12 comparisons at concurrency 2 (p95 1749 ms) and 24/24 at concurrency 8 (p95 1618 ms). Remeasure on the deployment hardware. `python load_test.py PORT` is loopback-only and expects no `PUBLIC_HOST`.
+
+## Example output
+
+Workers HOLD on the swapped labels, measured against the live demo:
+
+```json
+{"correct":[2,0],"total":2,"decision":"HOLD","engine":"BGE Small"}
+```
+
+Ship report on the recorded model comparison, 90% floor, no latency budget: recommend the candidate. The 0.5B side is blocked by accuracy (22/30). With `--budget-ms 200`, neither config ships: 0.5B still misses the accuracy floor, and 7B p95 574 ms exceeds 200 ms.
+
+`python evidence.py evidence.json` on the committed fixture returns PASS. Baseline reciprocal rank is 0.5 because the relevant document is second; the candidate ranks it first.
+
+## Deploy and monitor
+
+```sh
+npx wrangler deploy -c edge/wrangler.jsonc
+docker build -t demo .
+```
+
+The hourly Availability workflow checks the Pages title. Set repository variable `INFERENCE_URL` to also probe `/readyz`. The app logs status, operation, and latency, not request bodies.
 
 ## Community
 
-[Join the Discord](https://discord.gg/yzRuSd8bgT) for setup help, troubleshooting and ideas. Mention **ReplayGate** in **#app-support**. Use GitHub Issues for reproducible bugs and report security concerns privately.
+[Discord](https://discord.gg/yzRuSd8bgT) for setup questions. Use GitHub Issues for reproducible bugs and report security concerns privately.
