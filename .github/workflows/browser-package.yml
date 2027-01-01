@@ -1,0 +1,42 @@
+name: Publish browser demo
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      IMAGE: ghcr.io/harshpreeetsingh/replaygate-web
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test and smoke check the browser build
+        run: |
+          set -eu
+          node browser.test.cjs
+          docker build -t "$IMAGE:$GITHUB_SHA" -f - docs <<'EOF'
+          FROM busybox:1.37.0
+          LABEL org.opencontainers.image.source="https://github.com/harshpreeetsingh/ReplayGate"
+          LABEL org.opencontainers.image.description="Compare label descriptions and catch classification regressions. Browser inference downloads MiniLM on first use."
+          COPY . /site/
+          USER 65534:65534
+          EXPOSE 8080
+          CMD ["httpd","-f","-p","8080","-h","/site"]
+          EOF
+          docker run -d --read-only --cap-drop ALL -p 127.0.0.1:8080:8080 "$IMAGE:$GITHUB_SHA"
+          for file in index.html demo.js inference.js; do
+            curl -fsS --retry 5 --retry-connrefused "http://127.0.0.1:8080/$file" | cmp - "docs/$file"
+          done
+      - name: Publish verified image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
