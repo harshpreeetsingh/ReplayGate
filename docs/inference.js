@@ -13,10 +13,6 @@ async function embed(texts){
   }
   return vectors
 }
-function nearest(query,choices){
-  const scores=choices.map(v=>v.reduce((s,x,i)=>s+x*query[i],0))
-  return scores.indexOf(Math.max(...scores))
-}
 async function infer({labels,cases,threshold=90}){
   function parse(text,n){
     const rows=text.trim().split('\n').map(line=>line.split('|').map(x=>x.trim()))

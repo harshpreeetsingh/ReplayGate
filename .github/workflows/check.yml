@@ -11,7 +11,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: node browser.test.cjs
-      - run: python3 -m compileall -q main.py benchmark.py
+      - run: python3 -m compileall -q main.py benchmark.py compare.py banking.py ship.py evidence.py
       - run: pip install -r requirements.txt
       - run: python3 test_demo.py
       - run: python3 evidence.py evidence.json
+      - run: python3 evidence.py tools.json
+      - run: python3 compare.py --recorded
+      - run: python3 -c "import json; from ship import ship_report; report=ship_report(json.load(open('comparison.json')), 200); assert report['recommendation'] is None"
